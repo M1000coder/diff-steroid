@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diff Steroid</title><meta name="description" content="Compare two texts line by line or word by word, with stats and unified export.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f1220;color:#eef0ff;line-height:1.5}
+header{padding:28px 20px;background:linear-gradient(135deg,#15803d,#65a30d);color:#fff}header img{width:64px;height:64px}h1{margin:6px 0;font-size:2rem}
+main{max-width:980px;margin:auto;padding:20px;display:grid;gap:16px}.card{background:#1a1e33;border:1px solid #2c3157;border-radius:14px;padding:16px}
+label{display:block;font-weight:600;margin:10px 0 4px}input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid #444a7a;background:#11142a;color:#fff;font:inherit}
+textarea{min-height:110px;font-family:ui-monospace,monospace}button{background:#15803d;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:700;margin:6px 6px 0 0}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+pre{white-space:pre-wrap;word-break:break-word;background:#0b0e1d;padding:12px;border-radius:8px;overflow:auto}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.add{background:#123d24}.del{background:#4a1620}.warn{color:#ffd166}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #333;padding:6px;text-align:left}
+</style></head><body>
+<header><img src="assets/logo.svg" alt="Diff Steroid logo"><h1>Diff Steroid</h1><p>Compare two texts line by line or word by word, with stats and unified export.</p><img src="assets/hero.svg" alt="" style="width:100%;max-width:720px;height:auto;border-radius:12px"></header>
+<main><section class="card"><div class="grid"><div><label for="a">Original (A)</label><textarea id="a" data-save>the quick brown fox
+jumps over
+the lazy dog</textarea></div>
+<div><label for="b">Changed (B)</label><textarea id="b" data-save>the quick red fox
+jumps over
+the very lazy dog
+today</textarea></div></div>
+<label for="mode">Mode</label><select id="mode" data-save><option value="line">Line diff</option><option value="word">Word diff</option></select>
+<h3>Stats</h3><pre id="stats" aria-live="polite"></pre><h3>Diff</h3><pre id="out"></pre>
+<h3>Unified diff (export)</h3><pre id="unified"></pre><button id="copyBtn" type="button">Copy unified diff</button></section>
+<section class="card" aria-label="Save import export"><h2>Save / Import / Export</h2>
+<p>Your work is saved locally in this browser only. Nothing is sent anywhere.</p>
+<button id="exportBtn" type="button">Export JSON</button>
+<label for="importFile">Import JSON</label><input id="importFile" type="file" accept=".json,application/json">
+<button id="sampleBtn" type="button">Load sample</button><button id="clearBtn" type="button">Clear saved</button>
+<p id="status" aria-live="polite"></p></section>
+</main>
+<script>
+// LOGIC START
+
+function lcsDiff(a,b){ var n=a.length,m=b.length; var dp=[]; for(var i=0;i<=n;i++){dp.push(new Array(m+1).fill(0));}
+ for(var i=n-1;i>=0;i--) for(var j=m-1;j>=0;j--) dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+ var out=[],x=0,y=0; while(x<n&&y<m){ if(a[x]===b[y]){out.push({type:"same",text:a[x]});x++;y++;} else if(dp[x+1][y]>=dp[x][y+1]){out.push({type:"del",text:a[x]});x++;} else {out.push({type:"add",text:b[y]});y++;} }
+ while(x<n) out.push({type:"del",text:a[x++]}); while(y<m) out.push({type:"add",text:b[y++]}); return out; }
+function diffLines(a,b){ return lcsDiff(a.split("\n"),b.split("\n")); }
+function diffWords(a,b){ return lcsDiff(a.split(/(\s+)/).filter(Boolean),b.split(/(\s+)/).filter(Boolean)); }
+function diffStats(diff){ var s={added:0,deleted:0,same:0}; diff.forEach(function(d){ if(d.type==="add")s.added++; else if(d.type==="del")s.deleted++; else s.same++; }); s.changed=s.added+s.deleted; return s; }
+function unifiedDiff(a,b,nameA,nameB){ var d=diffLines(a,b); var lines=["--- "+(nameA||"a"),"+++ "+(nameB||"b")]; d.forEach(function(x){ lines.push((x.type==="add"?"+":x.type==="del"?"-":" ")+x.text); }); return lines.join("\n"); }
+
+if(typeof module!=="undefined") module.exports={diffLines,diffWords,diffStats,unifiedDiff,lcsDiff};
+// LOGIC END
+</script>
+<script>
+const $=id=>document.getElementById(id); const KEY="diff-steroid-v1";
+function fields(){return [...document.querySelectorAll("[data-save]")];}
+function save(){const o={};fields().forEach(e=>o[e.id]=e.type==="checkbox"?e.checked:e.value);localStorage.setItem(KEY,JSON.stringify(o));}
+function load(o){fields().forEach(e=>{if(o&&e.id in o){if(e.type==="checkbox")e.checked=o[e.id];else e.value=o[e.id];}}); if(window.run)run();}
+try{load(JSON.parse(localStorage.getItem(KEY)||"null"));}catch(e){}
+document.addEventListener("input",()=>{save(); if(window.run)run();});
+$("exportBtn").onclick=()=>{const o={};fields().forEach(e=>o[e.id]=e.type==="checkbox"?e.checked:e.value);const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)],{type:"application/json"}));a.download="diff-steroid.json";a.click();};
+$("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{load(JSON.parse(t));save();$("status").textContent="Imported.";}).catch(()=>$("status").textContent="Import failed: invalid JSON.");};
+$("clearBtn").onclick=()=>{localStorage.removeItem(KEY);$("status").textContent="Saved data cleared.";};
+window.run=()=>{const a=$("a").value,b=$("b").value;const d=$("mode").value==="word"?diffWords(a,b):diffLines(a,b);const s=diffStats(d);
+$("stats").textContent="Added: "+s.added+"  Deleted: "+s.deleted+"  Unchanged: "+s.same;
+$("out").innerHTML=d.map(x=>'<span class="'+(x.type==="add"?"add":x.type==="del"?"del":"")+'">'+(x.type==="add"?"+ ":x.type==="del"?"- ":"  ")+x.text.replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</span>").join($("mode").value==="word"?"":"\n");
+$("unified").textContent=unifiedDiff(a,b,"original","changed");};
+$("copyBtn").onclick=()=>navigator.clipboard&&navigator.clipboard.writeText($("unified").textContent);
+$("sampleBtn").onclick=()=>{load({a:"version 1\nkeep this\nremove me",b:"version 2\nkeep this\nadded line",mode:"line"});save();};
+if(window.run)run();
+</script></body></html>
