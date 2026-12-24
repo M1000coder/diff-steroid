@@ -1,5 +1,10 @@
 # Diff Steroid
 
+**Find the one changed word in two near-identical texts.**
+
+> Proof: LCS diff by line or by word, added/deleted stats and a copyable unified-diff export.
+> **Try it: open `index.html`, paste both versions, export the diff.**
+
 ## Problem
 Compare two texts line by line or word by word, with stats and unified export. Developers often paste sensitive input into online tools or juggle cheat sheets.
 
